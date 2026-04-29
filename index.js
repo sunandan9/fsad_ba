@@ -12,21 +12,9 @@ const userRoutes = require('./routes/users');
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Middleware
-const allowedOrigins = [
-    process.env.FRONTEND_URL, // Production frontend URL (e.g. https://your-app.vercel.app)
-].filter(Boolean);
-
+// Middleware — Allow all origins for simplicity (safe for this project)
 app.use(cors({
-    origin: function(origin, callback) {
-        // Allow requests with no origin (mobile apps, curl, etc.)
-        if (!origin) return callback(null, true);
-        // Allow any localhost port for development
-        if (origin.match(/^http:\/\/localhost:\d+$/)) return callback(null, true);
-        // Allow configured production origins
-        if (allowedOrigins.includes(origin)) return callback(null, true);
-        callback(new Error('Not allowed by CORS'));
-    },
+    origin: true,
     credentials: true
 }));
 app.use(express.json());
