@@ -6,14 +6,22 @@ require('dotenv').config();
 // We support both individual env vars and the combined URL
 const getDbConfig = () => {
     if (process.env.MYSQL_URL) {
-        const url = new URL(process.env.MYSQL_URL);
-        return {
-            host: url.hostname,
-            user: url.username,
-            password: url.password,
-            database: url.pathname.slice(1), // remove leading '/'
-            port: parseInt(url.port) || 3306,
-        };
+        try {
+            const url = new URL(process.env.MYSQL_URL);
+            const config = {
+                host: url.hostname,
+                user: decodeURIComponent(url.username),
+                password: decodeURIComponent(url.password),
+                database: url.pathname.slice(1), // remove leading '/'
+                port: parseInt(url.port) || 3306,
+            };
+            console.log(`📦 DB Config: host=${config.host}, port=${config.port}, user=${config.user}, database=${config.database}`);
+            return config;
+        } catch (err) {
+            console.error('❌ Failed to parse MYSQL_URL:', err.message);
+            console.error('   MYSQL_URL value starts with:', process.env.MYSQL_URL.substring(0, 20) + '...');
+            process.exit(1);
+        }
     }
     return {
         host: process.env.DB_HOST || 'localhost',
@@ -31,23 +39,27 @@ const pool = mysql.createPool({
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,
-    // Railway MySQL requires SSL in production
-    ...(process.env.MYSQL_URL ? { ssl: { rejectUnauthorized: false } } : {}),
 });
 
 const initDatabase = async () => {
-    // For Railway, the database already exists, so connect directly
+    console.log('🔌 Connecting to database...');
+
     const connectionConfig = { ...dbConfig };
 
-    if (process.env.MYSQL_URL) {
-        // Railway: database already provisioned, connect with SSL
-        connectionConfig.ssl = { rejectUnauthorized: false };
-    } else {
+    if (!process.env.MYSQL_URL) {
         // Local dev: create database if needed
         delete connectionConfig.database;
     }
 
-    const connection = await mysql.createConnection(connectionConfig);
+    let connection;
+    try {
+        connection = await mysql.createConnection(connectionConfig);
+        console.log('✅ Database connection established');
+    } catch (err) {
+        console.error('❌ Database connection failed:', err.message);
+        console.error('   Error code:', err.code);
+        throw err;
+    }
 
     if (!process.env.MYSQL_URL) {
         // Only create database in local dev
